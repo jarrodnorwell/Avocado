@@ -5,7 +5,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string>
-#include "config.h"
 #include "platform/windows/config_parser.h"
 #include "disc/load.h"
 #include "platform/windows/gui/filesystem.h"
@@ -14,13 +13,28 @@
 #include "renderer/opengl/opengl.h"
 #include "sound/sound.h"
 #include "state/state.h"
-#include "system.h"
+#include "database.h"
+#include "identifier.h"
+#include "config.h"
 #include "system_tools.h"
 #include "utils/file.h"
 #include "utils/string.h"
 #include "platform/windows/utils/platform_tools.h"
 #include "version.h"
 #include "memory_card/card_formats.h"
+
+#include <discord_rpc.h>
+#include <nlohmann/json.hpp>
+
+#include <algorithm>
+#include <array>
+#include <cctype>
+#include <filesystem>
+#include <fstream>
+#include <optional>
+#include <regex>
+#include <string>
+#include <vector>
 
 #ifdef _WIN32
 #include <direct.h>
@@ -29,10 +43,10 @@
 #endif
 
 #if defined(_WIN32)
-    #include <windows.h>
+#include <windows.h>
 #elif defined(__linux__)
-    #include <unistd.h>
-    #include <limits.h>
+#include <unistd.h>
+#include <limits.h>
 #endif
 
 #undef main
@@ -195,7 +209,8 @@ void changeWorkingDirectory()
     std::filesystem::current_path(avocado::PATH_USER.c_str());
 }
 
-std::pair<bool, fs::path> detectPortability() {
+std::pair<bool, fs::path> detectPortability()
+{
 #if defined(_WIN32)
     wchar_t path[MAX_PATH]{0};
     GetModuleFileNameW(nullptr, path, MAX_PATH);
@@ -203,18 +218,19 @@ std::pair<bool, fs::path> detectPortability() {
     fs::path cepd{ced.parent_path()};
     return {
         fs::exists(cepd / "data" / "config.json"),
-        cepd
-    };
+        cepd};
 #else
     return {}; // Unsupported platform
 #endif
 };
 
-void cwdDefault(fs::path&) {
+void cwdDefault(fs::path &)
+{
     changeWorkingDirectory();
 };
 
-void cwdPortable(fs::path& cepd) {
+void cwdPortable(fs::path &cepd)
+{
     avocado::PATH_DATA = avocado::PATH_USER = (cepd / "data").string();
 
     avocado::PATH_DATA = avocado::PATH_USER = replaceAll(avocado::PATH_DATA, "\\", "/");
@@ -226,7 +242,11 @@ void cwdPortable(fs::path& cepd) {
     fs::current_path(fs::path{avocado::PATH_DATA});
 };
 
-int main(int argc, char **argv) {
+int main(int argc, char **argv)
+{
+    DiscordEventHandlers handlers{};
+    Discord_Initialize("1572620675296796692", &handlers, 1, nullptr);
+
 #if defined(_WIN32)
     auto [portable, parent_path] = detectPortability();
     if (portable)
@@ -236,6 +256,16 @@ int main(int argc, char **argv) {
 #else
     changeWorkingDirectory();
 #endif
+
+    DiscordRichPresence presence{};
+    presence.details = "Waiting for game launch";
+    presence.largeImageText = "Avocado";
+    presence.state = "Inactive";
+    Discord_UpdatePresence(&presence);
+
+    GameDatabase database;
+    if (!database.Load(std::filesystem::path{avocado::PATH_DATA} / "PSX.titles.json"))
+        std::printf("error loading database\n");
 
     loadConfigFile();
 
@@ -281,6 +311,20 @@ int main(int argc, char **argv) {
             // Show dialog and decide what to do
             gui->droppedItem = e.file;
             return;
+        }
+
+        if (auto identifier = ps1::GetGameIdentifier(e.file)) {
+            std::string endpoint{"https://raw.githubusercontent.com/xlenore/psx-covers/refs/heads/main/covers/default/"};
+
+            auto normalized{identifier.value()};
+            const std::string title = database.GetTitle(normalized).value_or("Unknown Game");
+
+            DiscordRichPresence presence{};
+            presence.details = title.c_str();
+            presence.largeImageKey = endpoint.append(normalized).append(".jpg").c_str();
+            presence.state = "Active";
+
+            Discord_UpdatePresence(&presence);
         }
 
         if (disc::isDiscImage(e.file)) {
@@ -415,6 +459,8 @@ int main(int argc, char **argv) {
     SDL_Event event;
     while (running && !exitProgram)
     {
+        Discord_RunCallbacks();
+
         bool newEvent = false;
         if (!forceRedraw && sys->state != System::State::run)
         {
@@ -580,6 +626,9 @@ int main(int argc, char **argv) {
     system_tools::saveMemoryCard(sys, 0, true);
     system_tools::saveMemoryCard(sys, 1, true);
     saveConfigFile();
+
+    Discord_ClearPresence();
+    Discord_Shutdown();
 
     bus.unlistenAll(busToken);
     Sound::close();

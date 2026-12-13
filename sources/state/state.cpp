@@ -13,15 +13,18 @@
 #else
 
 #include "config.h"
+#include "database.h"
+#include "identifier.h"
 #include "system.h"
 #include "state/state.h"
 #include "disc/load.h"
 #include "utils/file.h"
 
+#include <discord_rpc.h>
+
 #endif // TARGET_OS_IPHONE
 
 #include <chrono>
-#include <deque>
 #include <sstream>
 
 #include <cereal/archives/binary.hpp>
@@ -95,6 +98,25 @@ namespace state
 
             if (!discPath.empty() && discPath != sys->cdrom->disc->getFile())
             {
+                if (auto identifier = ps1::GetGameIdentifier(discPath))
+                {
+                    GameDatabase database;
+                    if (!database.Load(std::filesystem::path{avocado::PATH_DATA} / "PSX.titles.json"))
+                        std::printf("error loading database\n");
+
+                    std::string endpoint{"https://raw.githubusercontent.com/xlenore/psx-covers/refs/heads/main/covers/default/"};
+
+                    auto normalized{identifier.value()};
+                    const std::string title = database.GetTitle(normalized).value_or("Unknown Game");
+
+                    DiscordRichPresence presence{};
+                    presence.details = title.c_str();
+                    presence.largeImageKey = endpoint.append(normalized).append(".jpg").c_str();
+                    presence.state = "Active";
+
+                    Discord_UpdatePresence(&presence);
+                }
+
                 std::unique_ptr<disc::Disc> disc = disc::load(discPath);
                 if (!disc)
                 {

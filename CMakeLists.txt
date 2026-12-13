@@ -22,6 +22,9 @@ FetchContent_Declare(cereal GIT_REPOSITORY https://github.com/uscilab/cereal GIT
 set(SKIP_PERFORMANCE_COMPARISON ON CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(cereal)
 
+FetchContent_Declare(discord-rpc GIT_REPOSITORY https://github.com/discord/discord-rpc GIT_TAG master)
+FetchContent_MakeAvailable(discord-rpc)
+
 FetchContent_Declare(EventBus GIT_REPOSITORY https://github.com/jarrodnorwell/eventbus GIT_TAG main)
 FetchContent_MakeAvailable(EventBus)
 
@@ -157,9 +160,9 @@ if (MSVC OR UNIX)
     # )
 endif()
 
-target_include_directories(${PROJECT_NAME} PRIVATE include externals/stb)
+target_include_directories(${PROJECT_NAME} PRIVATE include ${discord-rpc_SOURCE_DIR}/include externals/stb)
 
-target_link_libraries(${PROJECT_NAME} PRIVATE cereal chdr Dexode::EventBus fmt-header-only glad imgui magic_enum miniz nlohmann_json OpenGL::GL SDL2::SDL2)
+target_link_libraries(${PROJECT_NAME} PRIVATE cereal chdr Dexode::EventBus discord-rpc fmt-header-only glad imgui magic_enum miniz nlohmann_json OpenGL::GL SDL2::SDL2)
 
 set(SOURCES
     # BIOS
@@ -287,6 +290,8 @@ set(SOURCES
     sources/utils/vector.cpp
 
     sources/config.cpp
+    sources/database.cpp
+    sources/identifier.cpp
     sources/stdafx.cpp
     sources/system.cpp
     sources/system_tools.cpp
