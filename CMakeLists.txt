@@ -55,6 +55,35 @@ FetchContent_MakeAvailable(miniz)
 FetchContent_Declare(nlohmann_json GIT_REPOSITORY https://github.com/nlohmann/json GIT_TAG develop)
 FetchContent_MakeAvailable(nlohmann_json)
 
+FetchContent_Declare(rcheevos GIT_REPOSITORY https://github.com/RetroAchievements/rcheevos GIT_TAG master)
+FetchContent_MakeAvailable(rcheevos)
+file(GLOB_RECURSE RCHEEVOS_SOURCES CONFIGURE_DEPENDS ${rcheevos_SOURCE_DIR}/src/*.c)
+list(FILTER RCHEEVOS_SOURCES EXCLUDE REGEX "/rc_libretro\\.c$")
+add_library(rcheevos STATIC ${RCHEEVOS_SOURCES})
+target_include_directories(rcheevos PUBLIC ${rcheevos_SOURCE_DIR}/include PRIVATE ${rcheevos_SOURCE_DIR}/src)
+target_compile_definitions(rcheevos PUBLIC RC_CLIENT_SUPPORTS_HASH)
+if (UNIX)
+    target_link_libraries(rcheevos PUBLIC m)
+endif()
+
+FetchContent_Declare(curl GIT_REPOSITORY https://github.com/curl/curl GIT_TAG master)
+set(BUILD_CURL_EXE OFF CACHE BOOL "" FORCE)
+set(BUILD_LIBCURL_DOCS OFF CACHE BOOL "" FORCE)
+set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
+set(CURL_DISABLE_LDAP ON CACHE BOOL "" FORCE)
+set(CURL_ZLIB OFF CACHE BOOL "" FORCE)
+set(CURL_BROTLI OFF CACHE BOOL "" FORCE)
+set(CURL_ZSTD OFF CACHE BOOL "" FORCE)
+set(CURL_USE_LIBPSL OFF CACHE BOOL "" FORCE)
+set(USE_LIBIDN2 OFF CACHE BOOL "" FORCE)
+set(USE_NGHTTP2 OFF CACHE BOOL "" FORCE)
+if (MSVC)
+    set(CURL_USE_SCHANNEL ON CACHE BOOL "" FORCE)
+elseif (APPLE)
+    set(CURL_USE_SECTRANSP ON CACHE BOOL "" FORCE)
+endif()
+FetchContent_MakeAvailable(curl)
+
 set(SDL_SHARED ON CACHE BOOL "" FORCE)
 set(SDL_STATIC OFF CACHE BOOL "" FORCE)
 set(SDL_TEST OFF CACHE BOOL "" FORCE)
@@ -187,7 +216,7 @@ endif()
 
 target_include_directories(${PROJECT_NAME} PRIVATE include ${discord-rpc_SOURCE_DIR}/include externals/stb)
 
-target_link_libraries(${PROJECT_NAME} PRIVATE cereal chdr Dexode::EventBus discord-rpc fmt-header-only glad imgui magic_enum miniz nlohmann_json OpenGL::GL SDL2::SDL2)
+target_link_libraries(${PROJECT_NAME} PRIVATE cereal chdr CURL::libcurl Dexode::EventBus discord-rpc fmt-header-only glad imgui magic_enum miniz nlohmann_json OpenGL::GL rcheevos SDL2::SDL2)
 
 set(SOURCES
     # BIOS
@@ -331,6 +360,7 @@ if (MSVC OR UNIX)
         
         sources/platform/windows/gui/gui.cpp
         sources/platform/windows/gui/images.cpp
+        sources/platform/windows/gui/retroachievements.cpp
         sources/platform/windows/gui/toasts.cpp
         
         sources/platform/windows/gui/debug/cdrom.cpp

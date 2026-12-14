@@ -377,13 +377,13 @@ int main(int argc, char **argv)
     bus.listen<Event::File::Exit>(busToken, [&](auto)
                                   { exitProgram = true; });
     bus.listen<Event::System::SoftReset>(busToken, [&](auto)
-                                         { sys->softReset(); });
+                                         { sys->softReset(); retroAchievements.notifyReset(); });
     bus.listen<Event::System::HardReset>(busToken, [&](auto)
-                                         { sys = system_tools::hardReset(); });
+                                         { sys = system_tools::hardReset(); retroAchievements.notifyReset(); });
     bus.listen<Event::System::SaveState>(busToken, [&](auto e)
-                                         { state::quickSave(sys.get(), e.slot); });
+                                         { if (retroAchievements.blocksStateChanges()) toast("Save states are disabled in Hardcore mode"); else state::quickSave(sys.get(), e.slot); });
     bus.listen<Event::System::LoadState>(busToken, [&](auto e)
-                                         { state::quickLoad(sys.get(), e.slot); });
+                                         { if (retroAchievements.blocksStateChanges()) toast("Load states are disabled in Hardcore mode"); else state::quickLoad(sys.get(), e.slot); });
 
     bus.listen<Event::Controller::MemoryCardContentsChanged>(busToken, [&](auto e)
                                                              {
@@ -516,11 +516,13 @@ int main(int argc, char **argv)
                     if (event.key.keysym.mod & KMOD_SHIFT)
                     {
                         sys = system_tools::hardReset();
+                        retroAchievements.notifyReset();
                         toast("Hard reset");
                     }
                     else
                     {
                         sys->softReset();
+                        retroAchievements.notifyReset();
                         toast("Soft reset");
                     }
                 }
@@ -599,6 +601,7 @@ int main(int argc, char **argv)
             sys->controller->update();
 
             sys->emulateFrame();
+            retroAchievements.update(sys.get(), true);
             if (gui->singleFrame)
             {
                 gui->singleFrame = false;
@@ -606,6 +609,10 @@ int main(int argc, char **argv)
             }
 
             state::manageTimeTravel(sys.get());
+        }
+        else
+        {
+            retroAchievements.update(sys.get(), false);
         }
 
         SDL_GL_GetDrawableSize(window, &opengl->width, &opengl->height);
@@ -619,7 +626,7 @@ int main(int argc, char **argv)
 
         gui->statusFps = limitFramerate(frameLimitEnabled, sys->gpu->isNtsc());
     }
-    if (config.options.emulator.preserveState && sys->state != System::State::halted)
+    if (config.options.emulator.preserveState && sys->state != System::State::halted && !retroAchievements.blocksStateChanges())
     {
         state::saveLastState(sys.get());
     }
