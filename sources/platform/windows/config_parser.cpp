@@ -85,6 +85,15 @@ void saveConfigFile()
         {"lastPath", config.gui.lastPath},
     };
 
+    json["retroAchievements"] = {
+        {"username", config.retroAchievements.username},
+        {"token", config.retroAchievements.token},
+        {"enabled", config.retroAchievements.enabled},
+        {"hardcore", config.retroAchievements.hardcore},
+        {"encore", config.retroAchievements.encore},
+        {"unofficial", config.retroAchievements.unofficial},
+    };
+
     putFileContents(configPath(), json.dump(4));
 }
 
@@ -173,6 +182,22 @@ void loadConfigFile()
         if (auto g = json["gui"]; !g.is_null())
         {
             config.gui.lastPath = g["lastPath"];
+        }
+
+        if (auto ra = json["retroAchievements"]; !ra.is_null())
+        {
+            if (!ra["username"].is_null())
+                config.retroAchievements.username = ra["username"];
+            if (!ra["token"].is_null())
+                config.retroAchievements.token = ra["token"];
+            if (!ra["enabled"].is_null())
+                config.retroAchievements.enabled = ra["enabled"];
+            if (!ra["hardcore"].is_null())
+                config.retroAchievements.hardcore = ra["hardcore"];
+            if (!ra["encore"].is_null())
+                config.retroAchievements.encore = ra["encore"];
+            if (!ra["unofficial"].is_null())
+                config.retroAchievements.unofficial = ra["unofficial"];
         }
     }
     catch (nlohmann::json::exception &e)

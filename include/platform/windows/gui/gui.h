@@ -15,6 +15,7 @@
 #include "platform/windows/gui/options/options.h"
 #include "platform/windows/gui/options/system_options.h"
 #include "platform/windows/gui/toasts.h"
+#include "platform/windows/retroachievements.h"
 
 #include <optional>
 

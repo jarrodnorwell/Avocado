@@ -139,6 +139,16 @@ struct avocado_config_t
         std::string lastPath = "";
     } gui;
 
+    struct
+    {
+        std::string username;
+        std::string token;
+        bool enabled = true;
+        bool hardcore = true;
+        bool encore = false;
+        bool unofficial = false;
+    } retroAchievements;
+
     // Methods
     bool isEmulatorConfigured() const { return !bios.empty(); }
 };

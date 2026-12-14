@@ -113,7 +113,7 @@ void GUI::processEvent(SDL_Event *e) { ImGui_ImplSDL2_ProcessEvent(e); }
 
 void GUI::mainMenu(std::unique_ptr<System> &sys)
 {
-    auto& style = ImGui::GetStyle();
+    auto &style = ImGui::GetStyle();
 
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8.f, 8.f));
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(10.f, 4.f));
@@ -178,20 +178,20 @@ void GUI::mainMenu(std::unique_ptr<System> &sys)
 
         ImGui::Separator();
 
-        if (ImGui::MenuItem("Quick save", Key(config.hotkeys["quick_save"]).getButton().c_str()))
+        if (ImGui::MenuItem("Quick save", Key(config.hotkeys["quick_save"]).getButton().c_str(), nullptr, !retroAchievements.blocksStateChanges()))
         {
             bus.notify(Event::System::SaveState{});
         }
 
         bool quickLoadStateExists = fs::exists(state::getStatePath(sys.get()));
-        if (ImGui::MenuItem("Quick load", Key(config.hotkeys["quick_load"]).getButton().c_str(), nullptr, quickLoadStateExists))
+        if (ImGui::MenuItem("Quick load", Key(config.hotkeys["quick_load"]).getButton().c_str(), nullptr, quickLoadStateExists && !retroAchievements.blocksStateChanges()))
             bus.notify(Event::System::LoadState{});
 
         if (ImGui::BeginMenu("Save"))
         {
             for (int i = 1; i <= 5; i++)
             {
-                if (ImGui::MenuItem(fmt::format("Slot {}##save", i).c_str()))
+                if (ImGui::MenuItem(fmt::format("Slot {}##save", i).c_str(), nullptr, false, !retroAchievements.blocksStateChanges()))
                     bus.notify(Event::System::SaveState{i});
             }
             ImGui::EndMenu();
@@ -206,7 +206,7 @@ void GUI::mainMenu(std::unique_ptr<System> &sys)
                 if (fs::exists(path))
                 {
                     anySaveExists = true;
-                    if (ImGui::MenuItem(fmt::format("Slot {}##load", i).c_str()))
+                    if (ImGui::MenuItem(fmt::format("Slot {}##load", i).c_str(), nullptr, false, !retroAchievements.blocksStateChanges()))
                         bus.notify(Event::System::LoadState{i});
                 }
             }
@@ -218,6 +218,11 @@ void GUI::mainMenu(std::unique_ptr<System> &sys)
             ImGui::EndMenu();
         }
 
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("RetroAchievements"))
+    {
+        retroAchievements.drawMenu();
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Debug"))
@@ -292,7 +297,8 @@ void GUI::mainMenu(std::unique_ptr<System> &sys)
         }
 
         bool timeTravel = config.options.emulator.timeTravel;
-        if (ImGui::MenuItem("Time travel", Key(config.hotkeys["rewind_state"]).getButton().c_str(), &timeTravel))
+        const bool timeTravelAllowed = !config.retroAchievements.enabled || !config.retroAchievements.hardcore;
+        if (ImGui::MenuItem("Time travel", Key(config.hotkeys["rewind_state"]).getButton().c_str(), &timeTravel, timeTravelAllowed))
         {
             config.options.emulator.timeTravel = timeTravel;
         }
@@ -512,7 +518,6 @@ void GUI::discDialog()
     }
 }
 
-
 void GUI::drawControls(std::unique_ptr<System> &sys)
 {
     auto io = ImGui::GetIO();
@@ -525,7 +530,9 @@ void GUI::drawControls(std::unique_ptr<System> &sys)
 
     auto now = std::chrono::steady_clock::now();
     float timeDiff = std::chrono::duration_cast<std::chrono::milliseconds>(
-        now - lastTime).count() / 1000.f;
+                         now - lastTime)
+                         .count() /
+                     1000.f;
 
     constexpr float visibleFor = 1.5f;
     constexpr float fadeoutDuration = 0.5f;
@@ -551,8 +558,7 @@ void GUI::drawControls(std::unique_ptr<System> &sys)
     ImGui::SetNextWindowPos(
         ImVec2(padding, displaySize.y - padding),
         ImGuiCond_Always,
-        ImVec2(0.f, 1.f)
-    );
+        ImVec2(0.f, 1.f));
 
     ImGui::PushStyleVar(ImGuiStyleVar_Alpha, alpha);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.f);
@@ -572,11 +578,10 @@ void GUI::drawControls(std::unique_ptr<System> &sys)
         "##controls",
         nullptr,
         ImGuiWindowFlags_NoDecoration |
-        ImGuiWindowFlags_AlwaysAutoResize |
-        ImGuiWindowFlags_NoMove |
-        ImGuiWindowFlags_NoSavedSettings |
-        ImGuiWindowFlags_NoFocusOnAppearing
-    );
+            ImGuiWindowFlags_AlwaysAutoResize |
+            ImGuiWindowFlags_NoMove |
+            ImGuiWindowFlags_NoSavedSettings |
+            ImGuiWindowFlags_NoFocusOnAppearing);
 
     auto symbolButton = [](const char *hint, const char *symbol,
                            ImVec4 bg = ImVec4(1.f, 1.f, 1.f, 0.08f)) -> bool
@@ -667,8 +672,7 @@ void GUI::drawControls(std::unique_ptr<System> &sys)
         ImGui::MenuItem(
             "Show menu",
             Key(config.hotkeys["toggle_menu"]).getButton().c_str(),
-            &showMenu
-        );
+            &showMenu);
 
         ImGui::EndPopup();
     }
@@ -677,7 +681,7 @@ void GUI::drawControls(std::unique_ptr<System> &sys)
 
     // Fullscreen
     std::string hint = "Toggle fullscreen (" +
-        (std::string)Key(config.hotkeys["toggle_fullscreen"]).getButton().c_str() + ")";
+                       (std::string)Key(config.hotkeys["toggle_fullscreen"]).getButton().c_str() + ")";
 
     if (symbolButton(hint.c_str(), ICON_LC_FULLSCREEN))
         bus.notify(Event::Gui::ToggleFullscreen{});
@@ -687,7 +691,6 @@ void GUI::drawControls(std::unique_ptr<System> &sys)
     ImGui::PopStyleColor(4);
     ImGui::PopStyleVar(8);
 }
-
 
 void GUI::renderController()
 {
