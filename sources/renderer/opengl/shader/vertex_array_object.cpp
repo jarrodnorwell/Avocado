@@ -16,7 +16,13 @@ GLuint VertexArrayObject::currentId = 0;
 
 VertexArrayObject::VertexArrayObject() { glGenVertexArrays(1, &id); }
 
-VertexArrayObject::~VertexArrayObject() { glDeleteVertexArrays(1, &id); }
+VertexArrayObject::~VertexArrayObject()
+{
+    if (currentId == id)
+        currentId = 0;
+
+    glDeleteVertexArrays(1, &id);
+}
 
 void VertexArrayObject::bind()
 {

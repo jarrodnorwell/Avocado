@@ -12,23 +12,60 @@
 
 #endif // TARGET_OS_IPHONE
 
-Texture::Texture(int width, int height, GLint internalFormat, GLint dataFormat, GLenum type, bool filter)
-    : width(width), height(height), dataFormat(dataFormat), type(type), success(false)
+#include <fmt/core.h>
+
+Texture::Texture(
+    int width,
+    int height,
+    GLint internalFormat,
+    GLint dataFormat,
+    GLenum type,
+    bool filter)
+    : width(width),
+      height(height),
+      dataFormat(dataFormat),
+      type(type),
+      success(false)
 {
-    GLint lastTexture;
+    GLint lastTexture = 0;
     glGetIntegerv(GL_TEXTURE_BINDING_2D, &lastTexture);
+    
+    while (glGetError() != GL_NO_ERROR)
+    {
+    }
 
     glGenTextures(1, &id);
     glBindTexture(GL_TEXTURE_2D, id);
-    glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, width, height, 0, dataFormat, type, nullptr);
 
-    if (glGetError() != GL_NO_ERROR)
+    glTexImage2D(
+        GL_TEXTURE_2D,
+        0,
+        internalFormat,
+        width,
+        height,
+        0,
+        dataFormat,
+        type,
+        nullptr);
+
+    const GLenum error = glGetError();
+
+    if (error != GL_NO_ERROR)
     {
+        fmt::print(
+            "[GL] Texture allocation failed: {}x{}, error=0x{:04X}\n",
+            width, height, error);
+
+        glBindTexture(GL_TEXTURE_2D, lastTexture);
         return;
     }
 
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter ? GL_LINEAR : GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter ? GL_LINEAR : GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
+                    filter ? GL_LINEAR : GL_NEAREST);
+
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER,
+                    filter ? GL_LINEAR : GL_NEAREST);
+
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
 

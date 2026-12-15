@@ -33,8 +33,32 @@ OpenGL::OpenGL()
     // SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 1);
     // SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, 2);
 
-    busToken = bus.listen<Event::Config::Graphics>([&](auto)
-                                                   { setup(); });
+    busToken = bus.listen<Event::Config::Graphics>(
+        [&](auto)
+        {
+            const auto mode = config.options.graphics.renderingMode;
+
+            hardwareRendering = (mode & RenderingMode::hardware) != 0;
+
+            resizeRenderTarget();
+
+            const bool vsync = config.options.graphics.vsync;
+
+            if (vsync)
+            {
+                if (SDL_GL_SetSwapInterval(-1) != 0)
+                {
+                    SDL_GL_SetSwapInterval(1);
+                }
+            }
+            else
+            {
+                SDL_GL_SetSwapInterval(0);
+            }
+
+            fmt::print("[GL] Rendering mode changed: {}\n",
+                       hardwareRendering ? "Hardware" : "Software");
+        });
 }
 
 OpenGL::~OpenGL() { bus.unlistenAll(busToken); }
@@ -78,6 +102,10 @@ bool OpenGL::loadShaders()
 
 bool OpenGL::setup()
 {
+    Buffer::currentId = 0;
+    Framebuffer::currentId = 0;
+    VertexArrayObject::currentId = 0;
+
     if (!loadExtensions())
     {
         fmt::print("[GL] Cannot initialize glad\n");
@@ -475,6 +503,72 @@ void OpenGL::renderBlit(gpu::GPU *gpu, bool software)
 
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glDrawArrays(GL_TRIANGLES, 0, 6);
+}
+
+void OpenGL::resizeRenderTarget()
+{
+    const int newWidth = config.options.graphics.resolution.width;
+    const int newHeight = config.options.graphics.resolution.height;
+
+    if (newWidth <= 0 || newHeight <= 0)
+        return;
+
+    // Nothing to do if the resolution hasn't changed.
+    if (newWidth == renderWidth &&
+        newHeight == renderHeight &&
+        renderTex &&
+        renderFramebuffer)
+    {
+        return;
+    }
+
+    GLint maxTextureSize = 0;
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTextureSize);
+
+    if (newWidth > maxTextureSize || newHeight > maxTextureSize)
+    {
+        fmt::print(
+            "[GL] Requested resolution {}x{} exceeds maximum texture size {}\n",
+            newWidth, newHeight, maxTextureSize);
+
+        return;
+    }
+
+    fmt::print("[GL] Resizing render target: {}x{} -> {}x{}\n",
+               renderWidth, renderHeight, newWidth, newHeight);
+
+    // Create the replacement texture first.
+    auto newTexture = std::make_unique<Texture>(
+        newWidth,
+        newHeight,
+        GL_RGBA,
+        GL_RGBA,
+        GL_UNSIGNED_BYTE,
+        false);
+
+    if (!newTexture->isCreated())
+    {
+        fmt::print("[GL] Failed to create render texture\n");
+        return;
+    }
+
+    // Create its framebuffer.
+    auto newFramebuffer =
+        std::make_unique<Framebuffer>(newTexture->get());
+
+    // Destroy the old framebuffer before its attached texture.
+    renderFramebuffer.reset();
+    renderTex.reset();
+
+    // Install replacements.
+    renderTex = std::move(newTexture);
+    renderFramebuffer = std::move(newFramebuffer);
+
+    renderWidth = newWidth;
+    renderHeight = newHeight;
+
+    // Invalidate cached framebuffer binding.
+    Framebuffer::currentId = 0;
 }
 
 void OpenGL::render(gpu::GPU *gpu)

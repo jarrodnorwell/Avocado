@@ -88,6 +88,7 @@ private:
     bool loadShaders();
     void bindRenderAttributes();
     void renderVertices(gpu::GPU *gpu);
+    void resizeRenderTarget();
 
     std::vector<uint8_t> vram24Unpacked;
     std::vector<uint16_t> vramUnpacked;

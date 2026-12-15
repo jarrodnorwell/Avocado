@@ -279,8 +279,16 @@ int main(int argc, char **argv)
 
     auto opengl = std::make_unique<OpenGL>();
 
-    SDL_Window *window = SDL_CreateWindow("Avocado", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, OpenGL::resWidth * 2, OpenGL::resHeight * 2,
-                                          SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_OPENGL | SDL_WINDOW_ALLOW_HIGHDPI);
+    SDL_Window *window = SDL_CreateWindow(
+        "Avocado",
+        SDL_WINDOWPOS_CENTERED,
+        SDL_WINDOWPOS_CENTERED,
+        OpenGL::resWidth,
+        OpenGL::resHeight,
+        SDL_WINDOW_SHOWN |
+            SDL_WINDOW_RESIZABLE |
+            SDL_WINDOW_OPENGL |
+            SDL_WINDOW_ALLOW_HIGHDPI);
     if (window == nullptr)
     {
         fatalError(fmt::format("Cannot create window ({})", SDL_GetError()));
@@ -288,9 +296,20 @@ int main(int argc, char **argv)
     }
 
     SDL_GLContext glContext = SDL_GL_CreateContext(window);
+
     if (glContext == nullptr)
     {
-        fatalError(fmt::format("Cannot create OpenGL context ({})", SDL_GetError()));
+        fatalError(fmt::format(
+            "Cannot create OpenGL context ({})",
+            SDL_GetError()));
+        return 1;
+    }
+
+    if (SDL_GL_MakeCurrent(window, glContext) != 0)
+    {
+        fatalError(fmt::format(
+            "Cannot make OpenGL context current ({})",
+            SDL_GetError()));
         return 1;
     }
 

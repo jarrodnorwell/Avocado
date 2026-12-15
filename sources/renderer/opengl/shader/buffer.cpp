@@ -26,7 +26,13 @@ Buffer::Buffer(size_t size)
     glBindBuffer(GL_ARRAY_BUFFER, lastBuffer);
 }
 
-Buffer::~Buffer() { glDeleteBuffers(1, &id); }
+Buffer::~Buffer()
+{
+    if (currentId == id)
+        currentId = 0;
+
+    glDeleteBuffers(1, &id);
+}
 
 void Buffer::update(int size, const void *data)
 {

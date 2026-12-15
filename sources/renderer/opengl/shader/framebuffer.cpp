@@ -33,7 +33,13 @@ Framebuffer::Framebuffer(GLuint colorTexture)
     glBindFramebuffer(GL_FRAMEBUFFER, currentFramebuffer);
 }
 
-Framebuffer::~Framebuffer() { glDeleteFramebuffers(1, &id); }
+Framebuffer::~Framebuffer()
+{
+    if (currentId == id)
+        currentId = 0;
+
+    glDeleteFramebuffers(1, &id);
+}
 
 void Framebuffer::bind()
 {
