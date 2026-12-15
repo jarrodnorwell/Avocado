@@ -30,6 +30,25 @@ FetchContent_MakeAvailable(cereal)
 FetchContent_Declare(discord-rpc GIT_REPOSITORY https://github.com/discord/discord-rpc GIT_TAG master)
 FetchContent_MakeAvailable(discord-rpc)
 
+if (UNIX AND NOT APPLE)
+    set(RAPIDJSON_DOCUMENT
+        "${discord-rpc_SOURCE_DIR}/thirdparty/rapidjson-1.1.0/include/rapidjson/document.h"
+    )
+
+    if (EXISTS "${RAPIDJSON_DOCUMENT}")
+        file(READ "${RAPIDJSON_DOCUMENT}" RAPIDJSON_CONTENT)
+
+        string(REPLACE
+            "GenericStringRef& operator=(const GenericStringRef& rhs) { s = rhs.s; length = rhs.length; }"
+            "GenericStringRef& operator=(const GenericStringRef& rhs) = delete;"
+            RAPIDJSON_CONTENT
+            "${RAPIDJSON_CONTENT}"
+        )
+
+        file(WRITE "${RAPIDJSON_DOCUMENT}" "${RAPIDJSON_CONTENT}")
+    endif()
+endif()
+
 FetchContent_Declare(EventBus GIT_REPOSITORY https://github.com/jarrodnorwell/eventbus GIT_TAG main)
 FetchContent_MakeAvailable(EventBus)
 
@@ -66,6 +85,10 @@ if (UNIX)
     target_link_libraries(rcheevos PUBLIC m)
 endif()
 
+if (UNIX AND NOT APPLE)
+    find_package(OpenSSL REQUIRED)
+endif()
+
 FetchContent_Declare(curl GIT_REPOSITORY https://github.com/curl/curl GIT_TAG master)
 set(BUILD_CURL_EXE OFF CACHE BOOL "" FORCE)
 set(BUILD_LIBCURL_DOCS OFF CACHE BOOL "" FORCE)
@@ -81,6 +104,8 @@ if (MSVC)
     set(CURL_USE_SCHANNEL ON CACHE BOOL "" FORCE)
 elseif (APPLE)
     set(CURL_USE_SECTRANSP ON CACHE BOOL "" FORCE)
+else()
+    set(CURL_USE_OPENSSL ON CACHE BOOL "" FORCE)
 endif()
 FetchContent_MakeAvailable(curl)
 
